@@ -1,9 +1,4 @@
 import math
-from typing import (
-    List,
-    Tuple,
-    Union,
-)
 
 import requests
 import slack_sdk
@@ -21,7 +16,7 @@ DESCRIPTION_MAX_LENGTH = 120
 TIMEOUT = 30
 
 
-def send_discord_message(messages: List[str], discord_url: str):
+def send_discord_message(messages: list[str], discord_url: str):
     """Send a Discord message.
 
     Discord has a hard limit of 2000 characters per
@@ -54,7 +49,7 @@ def send_discord_message(messages: List[str], discord_url: str):
             raise requests.exceptions.RequestException(discord_error)
 
 
-def send_slack_message(messages: List[str], slack_token: str, slack_channel: str):
+def send_slack_message(messages: list[str], slack_token: str, slack_channel: str):
     """Send Slack messages via a bot.
 
     Slack truncates messages after 40,000 characters so
@@ -79,12 +74,12 @@ def send_slack_message(messages: List[str], slack_token: str, slack_channel: str
 
 def prepare_pulls_message(
     pull_request: PullRequest.PullRequest,
-    reviewers: List[Union[NamedUser.NamedUser, Team.Team]],
-    users_who_approved: List[NamedUser.NamedUser],
-    users_who_requested_changes: List[NamedUser.NamedUser],
-    users_who_were_dismissed: List[NamedUser.NamedUser],
+    reviewers: list[NamedUser.NamedUser | Team.Team],
+    users_who_approved: list[NamedUser.NamedUser],
+    users_who_requested_changes: list[NamedUser.NamedUser],
+    users_who_were_dismissed: list[NamedUser.NamedUser],
     disable_descriptions: bool = False,
-) -> Tuple[str, str]:
+) -> tuple[str, str]:
     """Prepares a GitHub pull request message with a single pull request's data.
     This will then be appended to an array of messages.
 
@@ -177,7 +172,7 @@ def prepare_pulls_message(
     return slack_message, discord_message
 
 
-def prepare_issues_message(issue: Issue.Issue, disable_descriptions: bool = False) -> Tuple[str, str]:
+def prepare_issues_message(issue: Issue.Issue, disable_descriptions: bool = False) -> tuple[str, str]:
     """Prepares a GitHub issue message with a single issue's data.
     This will then be appended to an array of messages.
 
@@ -231,12 +226,12 @@ def _create_discord_user_link(user: NamedUser.NamedUser) -> str:
     return f"[{user.login}]({user.html_url})"
 
 
-def _create_slack_object_link(object: Union[PullRequest.PullRequest, Issue.Issue]) -> str:
+def _create_slack_object_link(object: PullRequest.PullRequest | Issue.Issue) -> str:
     """Creates a Slack object name/url combo to be used in messages."""
     return f"<{object.html_url}|{object.title}>"
 
 
-def _create_discord_object_link(object: Union[PullRequest.PullRequest, Issue.Issue]) -> str:
+def _create_discord_object_link(object: PullRequest.PullRequest | Issue.Issue) -> str:
     """Creates a Discord object name/url combo to be used in messages."""
     return f"[{object.title}]({object.html_url})"
 

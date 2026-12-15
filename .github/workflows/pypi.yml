@@ -16,7 +16,6 @@ jobs:
         with:
           python-version: '3.15'
       - name: Build package
-        run: |
-          just install build
+        run: just install build
       - name: Publish to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1

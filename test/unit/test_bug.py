@@ -143,7 +143,7 @@ def test_get_repos_users(mock_logger, mock_get_user, mock_get_repos, mock_github
     )
     repos = bug.get_repos()
 
-    mock_logger.call_count == 2
+    assert mock_logger.call_count == 2
     assert isinstance(repos, list)
     # TODO: Assert the get_repos and get_user/org gets called
 
@@ -160,7 +160,7 @@ def test_get_repos_orgs(mock_logger, mock_get_org, mock_get_repos, mock_github_i
     )
     repos = bug.get_repos()
 
-    mock_logger.call_count == 2
+    assert mock_logger.call_count == 2
     assert isinstance(repos, list)
     # TODO: Assert the get_repos and get_user/org gets called
 
@@ -172,7 +172,7 @@ def test_get_pull_requests(mock_logger):
     ).get_pull_requests(repos=[MagicMock()])
 
     assert isinstance(pull_requests, list)
-    mock_logger.call_count == 2
+    assert mock_logger.call_count == 2
     # TODO: Assert and mock that `get_pulls` gets called
 
 
@@ -183,7 +183,7 @@ def test_get_issues(mock_logger):
     ).get_issues(repos=[MagicMock()])
 
     assert isinstance(issues, list)
-    mock_logger.call_count == 2
+    assert mock_logger.call_count == 2
     # TODO: Assert and mock that `get_pulls` gets called
 
 
