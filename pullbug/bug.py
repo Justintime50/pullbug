@@ -1,11 +1,7 @@
 import os
 from typing import (
     Any,
-    Dict,
-    List,
     Literal,
-    Optional,
-    Tuple,
 )
 
 import woodchips
@@ -55,7 +51,7 @@ class Pullbug:
     def __init__(  # nosec hardcoded_password_default
         self,
         github_owner: str,
-        github_token: Optional[str] = None,
+        github_token: str | None = None,
         github_state: GITHUB_STATE_CHOICES = "open",
         github_context: GITHUB_CONTEXT_CHOICES = "users",
         pulls: bool = False,
@@ -203,7 +199,7 @@ class Pullbug:
 
         return repos
 
-    def get_pull_requests(self, repos: PaginatedList.PaginatedList) -> List[PullRequest.PullRequest]:
+    def get_pull_requests(self, repos: PaginatedList.PaginatedList) -> list[PullRequest.PullRequest]:
         """Grab all pull requests from each repo and return a flat list of pull requests."""
         logger = woodchips.get(LOGGER_NAME)
 
@@ -218,7 +214,7 @@ class Pullbug:
                 # Repo has no pull requests
                 continue
 
-        flat_pull_requests_list: List = [
+        flat_pull_requests_list: list = [
             pull_request for pull_request in pull_requests for pull_request in pull_request
         ]
 
@@ -226,7 +222,7 @@ class Pullbug:
 
         return flat_pull_requests_list
 
-    def get_pull_request_reviews(self, pull_request: PullRequest.PullRequest) -> Dict[str, List[NamedUser.NamedUser]]:
+    def get_pull_request_reviews(self, pull_request: PullRequest.PullRequest) -> dict[str, list[NamedUser.NamedUser]]:
         """Grab all pull request reviews of a single pull request.
 
         We then break down these reviews into `APPROVED`, `CHANGES_REQUESTED`, or `DISMISSED` as the `state`.
@@ -235,7 +231,7 @@ class Pullbug:
 
         logger.debug(f"Bugging GitHub for pull request reviews of {pull_request.title}...")
 
-        pull_request_reviews_by_category: Dict[str, List[NamedUser.NamedUser]] = {
+        pull_request_reviews_by_category: dict[str, list[NamedUser.NamedUser]] = {
             "users_who_approved": [],
             "users_who_requested_changes": [],
             "users_who_were_dismissed": [],
@@ -256,7 +252,7 @@ class Pullbug:
 
         return pull_request_reviews_by_category
 
-    def get_issues(self, repos: PaginatedList.PaginatedList) -> List[Issue.Issue]:
+    def get_issues(self, repos: PaginatedList.PaginatedList) -> list[Issue.Issue]:
         """Grab all issues from each repo and return a flat list of issues."""
         logger = woodchips.get(LOGGER_NAME)
 
@@ -279,7 +275,7 @@ class Pullbug:
 
         return flat_issues_list
 
-    def iterate_pull_requests(self, pull_requests: PaginatedList.PaginatedList) -> Tuple[List[str], List[str]]:
+    def iterate_pull_requests(self, pull_requests: PaginatedList.PaginatedList) -> tuple[list[str], list[str]]:
         """Iterate through each pull request of a repo and build the message array."""
         slack_message_array = []
         discord_message_array = []
@@ -297,11 +293,7 @@ class Pullbug:
                 user_reviewers_requested = reviewers[0] if reviewers[0].get_page(0) != [] else []
                 team_reviewers_requested = reviewers[1] if reviewers[1].get_page(0) != [] else []
 
-                reviewers_requested = []
-                for user in user_reviewers_requested:
-                    reviewers_requested.append(user)
-                for team in team_reviewers_requested:
-                    reviewers_requested.append(team)
+                reviewers_requested = [*user_reviewers_requested, *team_reviewers_requested]
 
                 # We need to separately get reviewers who approved, requested changes, or got dismissed
                 pull_request_reviews_by_category = self.get_pull_request_reviews(pull_request)
@@ -322,7 +314,7 @@ class Pullbug:
 
         return slack_message_array, discord_message_array
 
-    def iterate_issues(self, issues: PaginatedList.PaginatedList) -> Tuple[List[str], List[str]]:
+    def iterate_issues(self, issues: PaginatedList.PaginatedList) -> tuple[list[str], list[str]]:
         """Iterate through each issue of a repo and build the message array."""
         slack_message_array = []
         discord_message_array = []
@@ -334,7 +326,7 @@ class Pullbug:
 
         return slack_message_array, discord_message_array
 
-    def send_messages(self, slack_messages: List[str], discord_messages: List[str]):
+    def send_messages(self, slack_messages: list[str], discord_messages: list[str]):
         """Sends a message to the messaging platforms requested (can be multiple at once)."""
         logger = woodchips.get(LOGGER_NAME)
 
