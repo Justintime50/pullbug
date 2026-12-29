@@ -28,15 +28,35 @@ def test_discord_success(mock_request, mock_logger, mock_url, mock_messages):
     mock_request.assert_called_once_with(mock_url, json={"content": mock_messages[0]}, timeout=30)
     mock_logger.assert_called_once_with("Discord message sent!")
 
+    mock_request.reset_mock()
+    messages = ["a" * 1000, "b" * 1000, "c" * 1000, "d" * 500]
+    send_discord_message(messages, mock_url)
 
+    assert [c.kwargs["json"]["content"] for c in mock_request.call_args_list] == [
+        "a" * 1000 + "b" * 1000,
+        "c" * 1000 + "d" * 500,
+    ]
+
+
+@pytest.mark.parametrize("http_error", [False, True])
 @patch("logging.Logger.error")
-@patch("requests.post", side_effect=requests.exceptions.RequestException("mock-error"))
-def test_discord_exception(mock_request, mock_logger, mock_url, mock_messages):
+@patch("requests.post")
+def test_discord_exception(mock_request, mock_logger, mock_url, mock_messages, http_error):
     """Tests that we log errors when sending Discord messages."""
+    if http_error:
+        response = requests.Response()
+        response.status_code = 404
+        response.reason = "Not Found"
+        response.url = mock_url
+        mock_request.return_value = response
+    else:
+        mock_request.side_effect = requests.exceptions.RequestException("mock-error")
+
     with pytest.raises(requests.exceptions.RequestException):
         send_discord_message(mock_messages, mock_url)
 
-    mock_logger.assert_called_once_with("Could not send Discord message: mock-error")
+    error = "404 Client Error: Not Found for url: http://mock-url.com" if http_error else "mock-error"
+    mock_logger.assert_called_once_with(f"Could not send Discord message: {error}")
 
 
 @patch("logging.Logger.info")

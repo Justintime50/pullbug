@@ -192,7 +192,7 @@ class PullBugCli:
         bug.run()
 
 
-def main():
+def main() -> None:
     PullBugCli().run()
 
 

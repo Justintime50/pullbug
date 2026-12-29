@@ -1,7 +1,9 @@
 import os
+from collections.abc import Iterable
 from typing import (
     Any,
     Literal,
+    NoReturn,
 )
 
 import woodchips
@@ -12,6 +14,8 @@ from github import (
     NamedUser,
     PaginatedList,
     PullRequest,
+    Repository,
+    Team,
 )
 
 from pullbug.messages import (
@@ -81,7 +85,7 @@ class Pullbug:
         self.slack = slack
         self.slack_token = slack_token
         self.slack_channel = slack_channel
-        self.repos = [repo.strip() for repo in repos.lower().split(",")]
+        self.repos = [repo.strip() for repo in repos.lower().split(",") if repo.strip()]
         self.drafts = drafts
         self.location = os.path.expanduser(location)
         self.base_url = base_url
@@ -95,8 +99,8 @@ class Pullbug:
         else:
             self.github_instance = Github(base_url=self.base_url)
 
-    def run(self):
-        """Run the logic to get PR's from GitHub and send that data via message."""
+    def run(self) -> None:
+        """Get pull requests and issues from GitHub and send that data via message."""
         self.setup_logger()
         logger = woodchips.get(LOGGER_NAME)
         logger.info("Running Pullbug...")
@@ -119,10 +123,7 @@ class Pullbug:
                 slack_pull_messages = discord_pull_messages = ["\n:bug: *Pullbug found no ready pull requests!*\n"]
                 logger.info(slack_pull_messages[0])
 
-            if found_pull_requests is False and self.quiet:
-                # The user doesn't want messages sent when there are no pull requests
-                pass
-            else:
+            if found_pull_requests or not self.quiet:
                 self.send_messages(slack_pull_messages, discord_pull_messages)
 
         if self.issues:
@@ -140,15 +141,12 @@ class Pullbug:
                 slack_issue_messages = discord_issue_messages = ["\n:bug: *Pullbug found no open issues!*\n"]
                 logger.info(slack_issue_messages[0])
 
-            if found_issues is False and self.quiet:
-                # The user doesn't want messages sent when there are no issues
-                pass
-            else:
+            if found_issues or not self.quiet:
                 self.send_messages(slack_issue_messages, discord_issue_messages)
 
         logger.info("Pullbug finished bugging!")
 
-    def setup_logger(self):
+    def setup_logger(self) -> None:
         """Setup a `woodchips` logger for the project."""
         logger = woodchips.Logger(
             name=LOGGER_NAME,
@@ -157,7 +155,7 @@ class Pullbug:
         logger.log_to_console()
         logger.log_to_file(location=os.path.join(self.location, "logs"))
 
-    def _run_missing_checks(self):
+    def _run_missing_checks(self) -> None:
         """Check that values are set based on configuration before proceeding."""
         if not self.pulls and not self.issues:
             self._throw_missing_error("pulls/issues")
@@ -169,15 +167,15 @@ class Pullbug:
             self._throw_missing_error("slack_channel")
 
     @staticmethod
-    def _throw_missing_error(missing_flag: str):
-        """Raise an error based on what env variables are missing."""
+    def _throw_missing_error(missing_flag: str) -> NoReturn:
+        """Raise an error based on which required values are missing."""
         logger = woodchips.get(LOGGER_NAME)
         message = f"No {missing_flag} set. Please correct and try again."
         logger.critical(message)
 
         raise ValueError(message)
 
-    def get_repos(self) -> PaginatedList.PaginatedList:
+    def get_repos(self) -> list[Repository.Repository] | PaginatedList.PaginatedList[Repository.Repository]:
         """Get all repos of the `github_owner`."""
         logger = woodchips.get(LOGGER_NAME)
 
@@ -199,28 +197,19 @@ class Pullbug:
 
         return repos
 
-    def get_pull_requests(self, repos: PaginatedList.PaginatedList) -> list[PullRequest.PullRequest]:
+    def get_pull_requests(self, repos: Iterable[Repository.Repository]) -> list[PullRequest.PullRequest]:
         """Grab all pull requests from each repo and return a flat list of pull requests."""
         logger = woodchips.get(LOGGER_NAME)
 
         logger.info("Bugging GitHub for pull requests...")
-        pull_requests = []
+        pull_requests: list[PullRequest.PullRequest] = []
 
         for repo in repos:
-            repo_pull_requests = repo.get_pulls(state=self.github_state)
-            if repo_pull_requests:
-                pull_requests.append(repo_pull_requests)
-            else:
-                # Repo has no pull requests
-                continue
-
-        flat_pull_requests_list: list = [
-            pull_request for pull_request in pull_requests for pull_request in pull_request
-        ]
+            pull_requests.extend(repo.get_pulls(state=self.github_state))
 
         logger.info("Pull requests retrieved!")
 
-        return flat_pull_requests_list
+        return pull_requests
 
     def get_pull_request_reviews(self, pull_request: PullRequest.PullRequest) -> dict[str, list[NamedUser.NamedUser]]:
         """Grab all pull request reviews of a single pull request.
@@ -252,30 +241,22 @@ class Pullbug:
 
         return pull_request_reviews_by_category
 
-    def get_issues(self, repos: PaginatedList.PaginatedList) -> list[Issue.Issue]:
+    def get_issues(self, repos: Iterable[Repository.Repository]) -> list[Issue.Issue]:
         """Grab all issues from each repo and return a flat list of issues."""
         logger = woodchips.get(LOGGER_NAME)
 
         logger.info("Bugging GitHub for issues...")
-        issues = []
+        issues: list[Issue.Issue] = []
 
         for repo in repos:
-            repo_issues = repo.get_issues(state=self.github_state)
-            if repo_issues:
-                issues.append(repo_issues)
-            else:
-                # Repo has no issues
-                continue
-
-        # GitHub's v3 API apparently treats pull requests as issues, filter them out here
-        # Docs: https://docs.github.com/en/rest/reference/issues#list-repository-issues
-        flat_issues_list = [issue for issue in issues for issue in issue if not issue.pull_request]
+            # GitHub's v3 API treats pull requests as issues, filter them out here
+            issues.extend(issue for issue in repo.get_issues(state=self.github_state) if not issue.pull_request)
 
         logger.info("Issues retrieved!")
 
-        return flat_issues_list
+        return issues
 
-    def iterate_pull_requests(self, pull_requests: PaginatedList.PaginatedList) -> tuple[list[str], list[str]]:
+    def iterate_pull_requests(self, pull_requests: Iterable[PullRequest.PullRequest]) -> tuple[list[str], list[str]]:
         """Iterate through each pull request of a repo and build the message array."""
         slack_message_array = []
         discord_message_array = []
@@ -287,13 +268,8 @@ class Pullbug:
             else:
                 # Only reviewers requested who haven't approved, requested changes, or been dismissed will
                 # be returned here.
-                reviewers = pull_request.get_review_requests()
-                # This is a hack to get around this bug: https://github.com/PyGithub/PyGithub/issues/2053
-                # TODO: Change this from `.get_page(0) != []` to `.totalCount != 0` once `PyGithub > 1.55` is out
-                user_reviewers_requested = reviewers[0] if reviewers[0].get_page(0) != [] else []
-                team_reviewers_requested = reviewers[1] if reviewers[1].get_page(0) != [] else []
-
-                reviewers_requested = [*user_reviewers_requested, *team_reviewers_requested]
+                requested_users, requested_teams = pull_request.get_review_requests()
+                reviewers_requested: list[NamedUser.NamedUser | Team.Team] = [*requested_users, *requested_teams]
 
                 # We need to separately get reviewers who approved, requested changes, or got dismissed
                 pull_request_reviews_by_category = self.get_pull_request_reviews(pull_request)
@@ -314,7 +290,7 @@ class Pullbug:
 
         return slack_message_array, discord_message_array
 
-    def iterate_issues(self, issues: PaginatedList.PaginatedList) -> tuple[list[str], list[str]]:
+    def iterate_issues(self, issues: Iterable[Issue.Issue]) -> tuple[list[str], list[str]]:
         """Iterate through each issue of a repo and build the message array."""
         slack_message_array = []
         discord_message_array = []
@@ -326,7 +302,7 @@ class Pullbug:
 
         return slack_message_array, discord_message_array
 
-    def send_messages(self, slack_messages: list[str], discord_messages: list[str]):
+    def send_messages(self, slack_messages: list[str], discord_messages: list[str]) -> None:
         """Sends a message to the messaging platforms requested (can be multiple at once)."""
         logger = woodchips.get(LOGGER_NAME)
 
