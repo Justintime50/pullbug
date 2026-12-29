@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## v7.0.0 (2026-12-28)
+
+- BREAKING: Drops support for Python 3.10
+- Fixes no repositories being checked when repos is not specified
+- Fixes Discord HTTP errors being logged as successfully sent messages
+- Fixes Discord messages exceeding the 2000 character limit by batching based on length
+- Excludes tests from built wheels
+- Migrates license metadata to an SPDX expression
+- Bumps PyGithub to 2.11.x, mypy to 2.5 and the Codecov GitHub Action to v7
+- Fixes README typos and the local development command path
+
 ## v6.0.2 (2026-03-23)
 
 - Fixes a bug that could result in 404s when using the default "get pull requests" flag

@@ -7,7 +7,7 @@ name = "pullbug"
 description = "Get bugged via Discord or Slack to merge your GitHub pull requests or close open issues."
 dynamic = ["version"]
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 license = "MIT"
 authors = [{ name = "Justintime50" }]
 urls = { Homepage = "http://github.com/justintime50/pullbug" }
