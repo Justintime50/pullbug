@@ -96,7 +96,7 @@ class Pullbug:
             self.github_instance = Github(base_url=self.base_url)
 
     def run(self):
-        """Run the logic to get PR's from GitHub and send that data via message."""
+        """Get pull requests and issues from GitHub and send that data via message."""
         self.setup_logger()
         logger = woodchips.get(LOGGER_NAME)
         logger.info("Running Pullbug...")
@@ -170,7 +170,7 @@ class Pullbug:
 
     @staticmethod
     def _throw_missing_error(missing_flag: str):
-        """Raise an error based on what env variables are missing."""
+        """Raise an error based on which required values are missing."""
         logger = woodchips.get(LOGGER_NAME)
         message = f"No {missing_flag} set. Please correct and try again."
         logger.critical(message)

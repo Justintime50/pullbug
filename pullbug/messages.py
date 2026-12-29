@@ -19,7 +19,7 @@ TIMEOUT = 30
 def send_discord_message(messages: list[str], discord_url: str):
     """Send a Discord message.
 
-    Discord has a hard limit of 2000 characters per
+    Discord has a hard limit of 2000 characters per message.
     As such, we break up the messages into batches, allow for
     breathing room, and send each batch of messages separately.
     """
