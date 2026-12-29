@@ -163,48 +163,99 @@ def test_get_repos(mock_logger, mock_github_instance, context, repos, expected):
 
 
 @patch("logging.Logger.info")
-def test_get_pull_requests(mock_logger):
+def test_get_pull_requests(mock_logger, mock_pull_request):
+    first = MagicMock()
+    second = MagicMock()
+    empty = MagicMock()
+    other = MagicMock()
+    first.get_pulls.return_value = [mock_pull_request]
+    second.get_pulls.return_value = [other]
+    empty.get_pulls.return_value = []
+
     pull_requests = Pullbug(
         github_owner="justintime50",
-    ).get_pull_requests(repos=[MagicMock()])
+        github_state="closed",
+    ).get_pull_requests(repos=[first, empty, second])
 
-    assert isinstance(pull_requests, list)
+    assert pull_requests == [mock_pull_request, other]
+    for repo in (first, empty, second):
+        repo.get_pulls.assert_called_once_with(state="closed")
     assert mock_logger.call_count == 2
-    # TODO: Assert and mock that `get_pulls` gets called
 
 
 @patch("logging.Logger.info")
-def test_get_issues(mock_logger):
+def test_get_issues(mock_logger, mock_issue):
+    first = MagicMock()
+    second = MagicMock()
+    mock_issue.pull_request = None
+    first.get_issues.return_value = [mock_issue, MagicMock()]
+    second.get_issues.return_value = []
+
     issues = Pullbug(
         github_owner="justintime50",
-    ).get_issues(repos=[MagicMock()])
+    ).get_issues(repos=[first, second])
 
-    assert isinstance(issues, list)
+    assert issues == [mock_issue]
+    for repo in (first, second):
+        repo.get_issues.assert_called_once_with(state="open")
     assert mock_logger.call_count == 2
-    # TODO: Assert and mock that `get_pulls` gets called
 
 
-@patch("pullbug.bug.prepare_pulls_message", return_value=([], []))
-def test_iterate_pull_requests(mock_prepare_pulls_message):
+@pytest.mark.parametrize("drafts", [False, True])
+@patch("pullbug.bug.prepare_pulls_message", return_value=("slack", "discord"))
+def test_iterate_pull_requests(mock_prepare_pulls_message, mock_pull_request, drafts):
+    approved = MagicMock()
+    changes_requested = MagicMock()
+    dismissed = MagicMock()
+    mock_pull_request.draft = False
+    draft = MagicMock(draft=True)
+    draft.get_review_requests.return_value = (MagicMock(), MagicMock())
+    for requested in draft.get_review_requests.return_value:
+        requested.get_page.return_value = []
+    draft.get_reviews.return_value = []
+
+    requested_user = MagicMock()
+    requested_user.get_page.return_value = ["user"]
+    requested_user.__iter__.return_value = iter(["user"])
+    requested_team = MagicMock()
+    requested_team.get_page.return_value = ["team"]
+    requested_team.__iter__.return_value = iter(["team"])
+    mock_pull_request.get_review_requests.return_value = requested_user, requested_team
+    mock_pull_request.get_reviews.return_value = [
+        MagicMock(state="APPROVED", user=approved),
+        MagicMock(state="CHANGES_REQUESTED", user=changes_requested),
+        MagicMock(state="DISMISSED", user=dismissed),
+        MagicMock(state="COMMENTED", user=MagicMock()),
+    ]
+
     slack_messages, discord_messages = Pullbug(
         github_owner="justintime50",
-        drafts=True,  # Lazy approach but keeps us from needing to build the MagicMock object below
-    ).iterate_pull_requests(pull_requests=[MagicMock()])
+        drafts=drafts,
+    ).iterate_pull_requests(pull_requests=[mock_pull_request, draft])
 
-    assert isinstance(slack_messages, list)
-    assert isinstance(discord_messages, list)
-    mock_prepare_pulls_message.assert_called_once()
+    count = 2 if drafts else 1
+    assert slack_messages == ["slack"] * count
+    assert discord_messages == ["discord"] * count
+    mock_prepare_pulls_message.assert_any_call(
+        pull_request=mock_pull_request,
+        reviewers=["user", "team"],
+        users_who_approved=[approved],
+        users_who_requested_changes=[changes_requested],
+        users_who_were_dismissed=[dismissed],
+        disable_descriptions=False,
+    )
 
 
-@patch("pullbug.bug.prepare_issues_message", return_value=([], []))
-def test_iterate_issues(mock_prepare_issues_message):
+@patch("pullbug.bug.prepare_issues_message", return_value=("slack", "discord"))
+def test_iterate_issues(mock_prepare_issues_message, mock_issue):
     slack_messages, discord_messages = Pullbug(
         github_owner="justintime50",
-    ).iterate_issues(issues=[MagicMock()])
+        disable_descriptions=True,
+    ).iterate_issues(issues=[mock_issue])
 
-    assert isinstance(slack_messages, list)
-    assert isinstance(discord_messages, list)
-    mock_prepare_issues_message.assert_called_once()
+    assert slack_messages == ["slack"]
+    assert discord_messages == ["discord"]
+    mock_prepare_issues_message.assert_called_once_with(mock_issue, True)
 
 
 @patch("pullbug.bug.send_discord_message")
