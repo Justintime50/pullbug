@@ -131,38 +131,35 @@ def test_run_missing_required_cli_params(
     mock_logger.assert_called_once()
 
 
+@pytest.mark.parametrize("context", ["users", "orgs"])
+@pytest.mark.parametrize(
+    "repos, expected",
+    [
+        ("", ["Justintime50", "Other"]),
+        (" Justintime50,", ["Justintime50"]),
+    ],
+)
 @patch("pullbug.bug.Github")
-@patch("pullbug.bug.Github.get_repos")
-@patch("pullbug.bug.Github.get_user")
 @patch("logging.Logger.info")
-def test_get_repos_users(mock_logger, mock_get_user, mock_get_repos, mock_github_instance):
+def test_get_repos(mock_logger, mock_github_instance, context, repos, expected):
+    first = MagicMock()
+    first.name = "Justintime50"
+    second = MagicMock()
+    second.name = "Other"
+    client = mock_github_instance.return_value
+    get_owner = client.get_user if context == "users" else client.get_organization
+    get_owner.return_value.get_repos.return_value = [first, second]
+
     bug = Pullbug(
         github_owner="justintime50",
-        github_context="users",
-        repos="justintime50",
+        github_context=context,
+        repos=repos,
     )
-    repos = bug.get_repos()
 
+    assert [repo.name for repo in bug.get_repos()] == expected
+    get_owner.assert_called_once_with("justintime50")
+    get_owner.return_value.get_repos.assert_called_once_with()
     assert mock_logger.call_count == 2
-    assert isinstance(repos, list)
-    # TODO: Assert the get_repos and get_user/org gets called
-
-
-@patch("pullbug.bug.Github")
-@patch("pullbug.bug.Github.get_repos")
-@patch("pullbug.bug.Github.get_organization")
-@patch("logging.Logger.info")
-def test_get_repos_orgs(mock_logger, mock_get_org, mock_get_repos, mock_github_instance):
-    bug = Pullbug(
-        github_owner="justintime50",
-        github_context="orgs",
-        repos="justintime50",
-    )
-    repos = bug.get_repos()
-
-    assert mock_logger.call_count == 2
-    assert isinstance(repos, list)
-    # TODO: Assert the get_repos and get_user/org gets called
 
 
 @patch("logging.Logger.info")
