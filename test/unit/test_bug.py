@@ -9,21 +9,33 @@ from pullbug.bug import Pullbug
 
 
 @patch("pullbug.bug.Pullbug.send_messages")
-@patch("pullbug.bug.Pullbug.get_pull_requests")
-@patch("pullbug.bug.Pullbug.get_repos")
 @patch("logging.Logger.info")
-def test_run_pull_requests(mock_logger, mock_get_repos, mock_pull_request, mock_send_messages):
-    Pullbug(
+def test_run_pull_requests(mock_logger, mock_send_messages, mock_pull_request):
+    mock_pull_request.draft = False
+    mock_pull_request.user.login = "mock-user"
+    mock_pull_request.user.html_url = "https://github.com/mock-user"
+    mock_pull_request.get_review_requests.return_value = ([], [])
+    mock_pull_request.get_reviews.return_value = []
+    repo = MagicMock()
+    repo.get_pulls.return_value = [mock_pull_request]
+    bug = Pullbug(
         github_owner="justintime50",
         github_token="123",
         github_context="users",
         pulls=True,
-    ).run()
+        quiet=True,
+    )
+    bug.github_instance = MagicMock()
+    bug.github_instance.get_user.return_value.get_repos.return_value = [repo]
 
-    mock_get_repos.assert_called_once()
-    mock_pull_request.assert_called_once()
+    bug.run()
+
     mock_logger.assert_called()
     mock_send_messages.assert_called_once()
+    slack_messages, discord_messages = mock_send_messages.call_args.args
+    assert "The following GitHub pull requests still need your help!" in slack_messages[0]
+    assert mock_pull_request.title in slack_messages[1]
+    assert mock_pull_request.title in discord_messages[1]
 
 
 @patch("pullbug.bug.Pullbug.get_pull_requests", return_value=[])
@@ -43,21 +55,29 @@ def test_run_no_pull_requests(mock_logger, mock_get_repos, mock_pull_request):
 
 
 @patch("pullbug.bug.Pullbug.send_messages")
-@patch("pullbug.bug.Pullbug.get_issues")
-@patch("pullbug.bug.Pullbug.get_repos")
 @patch("logging.Logger.info")
-def test_run_issues(mock_logger, mock_get_repos, mock_issues, mock_send_messages):
-    Pullbug(
+def test_run_issues(mock_logger, mock_send_messages, mock_issue):
+    mock_issue.pull_request = None
+    repo = MagicMock()
+    repo.get_issues.return_value = [mock_issue]
+    bug = Pullbug(
         github_owner="justintime50",
         github_token="123",
         github_context="users",
         issues=True,
-    ).run()
+        quiet=True,
+    )
+    bug.github_instance = MagicMock()
+    bug.github_instance.get_user.return_value.get_repos.return_value = [repo]
 
-    mock_get_repos.assert_called_once()
-    mock_issues.assert_called_once()
+    bug.run()
+
     mock_logger.assert_called()
     mock_send_messages.assert_called_once()
+    slack_messages, discord_messages = mock_send_messages.call_args.args
+    assert "The following GitHub issues still need your help!" in slack_messages[0]
+    assert mock_issue.title in slack_messages[1]
+    assert mock_issue.title in discord_messages[1]
 
 
 @patch("pullbug.bug.Pullbug.get_issues", return_value=[])
