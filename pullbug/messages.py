@@ -15,7 +15,7 @@ DISCORD_MAX_LENGTH = 2000
 TIMEOUT = 30
 
 
-def send_discord_message(messages: list[str], discord_url: str):
+def send_discord_message(messages: list[str], discord_url: str) -> None:
     """Send a Discord message.
 
     Discord has a hard limit of 2000 characters per message.
@@ -44,7 +44,7 @@ def send_discord_message(messages: list[str], discord_url: str):
             raise requests.exceptions.RequestException(discord_error)
 
 
-def send_slack_message(messages: list[str], slack_token: str, slack_channel: str):
+def send_slack_message(messages: list[str], slack_token: str, slack_channel: str) -> None:
     """Send Slack messages via a bot.
 
     Slack truncates messages after 40,000 characters so

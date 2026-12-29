@@ -209,18 +209,10 @@ def test_iterate_pull_requests(mock_prepare_pulls_message, mock_pull_request, dr
     dismissed = MagicMock()
     mock_pull_request.draft = False
     draft = MagicMock(draft=True)
-    draft.get_review_requests.return_value = (MagicMock(), MagicMock())
-    for requested in draft.get_review_requests.return_value:
-        requested.get_page.return_value = []
+    draft.get_review_requests.return_value = ([], [])
     draft.get_reviews.return_value = []
 
-    requested_user = MagicMock()
-    requested_user.get_page.return_value = ["user"]
-    requested_user.__iter__.return_value = iter(["user"])
-    requested_team = MagicMock()
-    requested_team.get_page.return_value = ["team"]
-    requested_team.__iter__.return_value = iter(["team"])
-    mock_pull_request.get_review_requests.return_value = requested_user, requested_team
+    mock_pull_request.get_review_requests.return_value = (["user"], ["team"])
     mock_pull_request.get_reviews.return_value = [
         MagicMock(state="APPROVED", user=approved),
         MagicMock(state="CHANGES_REQUESTED", user=changes_requested),
