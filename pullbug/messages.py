@@ -1,5 +1,3 @@
-import math
-
 import requests
 import slack_sdk
 import woodchips
@@ -13,6 +11,7 @@ from github import (
 LOGGER_NAME = "pullbug"
 DESCRIPTION_CONTINUATION = "..."
 DESCRIPTION_MAX_LENGTH = 120
+DISCORD_MAX_LENGTH = 2000
 TIMEOUT = 30
 
 
@@ -20,29 +19,25 @@ def send_discord_message(messages: list[str], discord_url: str):
     """Send a Discord message.
 
     Discord has a hard limit of 2000 characters per message.
-    As such, we break up the messages into batches, allow for
-    breathing room, and send each batch of messages separately.
+    As such, we break up the messages into batches and send each batch separately.
     """
     logger = woodchips.get(LOGGER_NAME)
 
-    num_of_messages = len(messages)
-    # The message size of ~300 characters means we can send 6 messages per request plus some buffer room
-    max_messages_per_batch = 6
-    i = 1
-    new_cutoff = max_messages_per_batch
-    old_cutoff = 0
+    batches: list[str] = []
+    for message in messages:
+        if batches and len(batches[-1]) + len(message) <= DISCORD_MAX_LENGTH:
+            batches[-1] += message
+        else:
+            batches.append(message)
 
-    while i <= math.ceil(num_of_messages / max_messages_per_batch):
-        i += 1
-        batch_message = "".join(messages[old_cutoff:new_cutoff])
-        new_cutoff += max_messages_per_batch
-        old_cutoff += max_messages_per_batch
+    for batch_message in batches:
         try:
-            requests.post(
+            response = requests.post(
                 discord_url,
                 json={"content": batch_message},
                 timeout=TIMEOUT,
             )
+            response.raise_for_status()
             logger.info("Discord message sent!")
         except requests.exceptions.RequestException as discord_error:
             logger.error(f"Could not send Discord message: {discord_error}")
