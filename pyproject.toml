@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=61", "wheel"]
+requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,7 +8,7 @@ description = "Get bugged via Discord or Slack to merge your GitHub pull request
 dynamic = ["version"]
 readme = "README.md"
 requires-python = ">=3.10"
-license = { text = "MIT" }
+license = "MIT"
 authors = [{ name = "Justintime50" }]
 urls = { Homepage = "http://github.com/justintime50/pullbug" }
 scripts = { pullbug = "pullbug.cli:main" }
@@ -30,7 +30,7 @@ optional-dependencies = { dev = [
 version = { attr = "pullbug._version.__version__" }
 
 [tool.setuptools.packages.find]
-exclude = ["examples", "test"]
+exclude = ["examples", "test", "test.*"]
 
 [tool.setuptools.package-data]
 pullbug = ["py.typed"]
