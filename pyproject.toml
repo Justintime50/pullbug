@@ -16,7 +16,7 @@ dependencies = [
     "PyGithub == 2.11.*",
     "requests == 2.*",
     "slack_sdk == 3.*",
-    "woodchips == 2.*",
+    "woodchips == 3.*",
 ]
 optional-dependencies = { dev = [
     "bandit == 1.9.*",
